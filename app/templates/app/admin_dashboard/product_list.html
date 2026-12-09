@@ -1,0 +1,48 @@
+{% extends 'app/admin_dashboard/admin_base.html' %}
+{% block workdesk %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600">Catalog</p>
+        <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950">Products</h1>
+        <p class="mt-1 text-sm text-slate-500">Your store’s collection, all in one place.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <a href="{% url 'product_variants_list' %}" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition hover:border-violet-300 hover:text-violet-700">Manage variants</a>
+        <a href="{% url 'product_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700"><span aria-hidden="true">+</span> Add product</a>
+    </div>
+</div>
+{% if products %}
+<div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr><th class="px-5 py-4 font-bold">Product</th><th class="px-5 py-4 font-bold">Brand / Category</th><th class="px-5 py-4 font-bold">Price</th><th class="px-5 py-4 text-right font-bold">Actions</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for product in products %}
+                <tr class="transition hover:bg-slate-50/80">
+                    <td class="px-5 py-4"><div class="flex items-center gap-3">{% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}" class="h-12 w-12 rounded-xl border border-slate-100 object-cover">{% else %}<span class="grid h-12 w-12 place-items-center rounded-xl bg-slate-100 font-bold text-slate-500">{{ product.name|slice:":1" }}</span>{% endif %}<span class="font-semibold text-slate-900">{{ product.name }}</span></div></td>
+                    <td class="px-5 py-4 text-slate-600">{{ product.brand_id.name }}<span class="px-1 text-slate-300">/</span>{{ product.category_id.name }}</td>
+                    <td class="px-5 py-4 font-semibold text-slate-900">{{ product.price }}</td>
+                    <td class="px-5 py-4 text-right"><a href="{% url 'product_edit' product.pk %}" class="font-semibold text-violet-700 hover:text-violet-900">Edit</a><span class="px-2 text-slate-300">·</span><a href="{% url 'product_delete' product.pk %}" class="font-semibold text-rose-600 hover:text-rose-800">Delete</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if products.has_other_pages %}
+<nav class="mt-6 flex items-center justify-center gap-4" aria-label="Product pages">
+    {% if products.has_previous %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ products.previous_page_number }}">Previous</a>{% endif %}
+    <span class="text-sm text-slate-500">Page {{ products.number }} of {{ products.paginator.num_pages }}</span>
+    {% if products.has_next %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ products.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+    <h2 class="font-bold text-slate-900">Your product catalog is empty</h2>
+    <p class="mt-2 text-sm text-slate-500">Add a product to start building your storefront.</p>
+    <a href="{% url 'product_create' %}" class="mt-5 inline-flex rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-700">Add your first product</a>
+</div>
+{% endif %}
+{% endblock %}

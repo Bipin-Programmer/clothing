@@ -1,0 +1,30 @@
+{% extends 'app/base.html' %}
+{% block title %}My account | Clothing{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl">
+    <div class="mb-8">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-violet-600">Your space</p>
+        <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950">Account settings</h1>
+        <p class="mt-2 text-slate-500">Keep your personal details up to date.</p>
+    </div>
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <div class="mb-6 border-b border-slate-100 pb-5">
+                <h2 class="text-lg font-bold text-slate-950">Personal details</h2>
+                <p class="mt-1 text-sm text-slate-500">Signed in as <span class="font-semibold text-slate-700">{{ request.user.username }}</span></p>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button type="submit" class="mt-2 inline-flex items-center justify-center rounded-xl bg-slate-950 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700 focus:outline-none focus:ring-4 focus:ring-violet-200">Save changes</button>
+            </form>
+        </section>
+        <aside class="h-fit rounded-2xl bg-violet-50 p-6">
+            <span class="grid h-11 w-11 place-items-center rounded-xl bg-white text-xl shadow-sm" aria-hidden="true">✦</span>
+            <h2 class="mt-4 font-bold text-slate-950">Your orders</h2>
+            <p class="mt-2 text-sm leading-6 text-slate-600">Check order status, delivery details, and the items in each order.</p>
+            <a href="{% url 'order_history' %}" class="mt-5 inline-flex items-center gap-2 text-sm font-bold text-violet-700 hover:text-violet-900">View order history <span aria-hidden="true">→</span></a>
+        </aside>
+    </div>
+</div>
+{% endblock %}

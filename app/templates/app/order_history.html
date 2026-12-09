@@ -1,0 +1,67 @@
+{% extends 'app/base.html' %}
+{% block title %}My orders | Clothing{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-5xl">
+    <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-[0.2em] text-violet-600">The details</p>
+            <h1 class="mt-2 text-3xl font-black tracking-tight text-slate-950">Your orders</h1>
+            <p class="mt-2 text-slate-500">A clear view of your orders and what’s inside.</p>
+        </div>
+        <a href="{% url 'home' %}" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition hover:border-violet-300 hover:text-violet-700">Continue shopping</a>
+    </div>
+    {% if orders %}
+    <div class="space-y-5">
+        {% for order in orders %}
+        <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-5 py-4 sm:px-6">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-[0.15em] text-slate-500">Order #{{ order.pk }}</p>
+                    <p class="mt-1 text-sm text-slate-600">{{ order.created_at|date:"M j, Y" }}</p>
+                </div>
+                <span class="rounded-full bg-violet-100 px-3 py-1.5 text-xs font-bold text-violet-800">{{ order.get_status_display }}</span>
+            </div>
+            <div class="grid gap-6 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_240px]">
+                <div>
+                    <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Items</h2>
+                    {% if order.order_items_set.all %}
+                    <ul class="divide-y divide-slate-100">
+                        {% for item in order.order_items_set.all %}
+                        <li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                            <div>
+                                <p class="font-semibold text-slate-900">{{ item.product_id.name }}</p>
+                                <p class="mt-1 text-sm text-slate-500">{{ item.product_variant_id.size }} · {{ item.product_variant_id.color }} · Quantity: {{ item.quantity }}</p>
+                            </div>
+                            <p class="font-bold text-slate-900">{{ item.price }}</p>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-sm text-slate-500">No items are recorded for this order.</p>
+                    {% endif %}
+                </div>
+                <div class="rounded-xl bg-slate-50 p-4">
+                    <h2 class="text-sm font-bold text-slate-900">Delivery address</h2>
+                    <p class="mt-2 text-sm leading-6 text-slate-600">{{ order.address_id }}</p>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% if orders.has_other_pages %}
+    <nav class="mt-8 flex items-center justify-center gap-4" aria-label="Order pages">
+        {% if orders.has_previous %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-violet-300 hover:text-violet-700" href="?page={{ orders.previous_page_number }}">Previous</a>{% endif %}
+        <span class="text-sm font-medium text-slate-500">Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>
+        {% if orders.has_next %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-violet-300 hover:text-violet-700" href="?page={{ orders.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+        <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-50 text-2xl text-violet-600" aria-hidden="true">♡</span>
+        <h2 class="mt-5 text-lg font-bold text-slate-950">No orders just yet</h2>
+        <p class="mt-2 text-sm text-slate-500">When you have an order, its details will show up here.</p>
+        <a href="{% url 'home' %}" class="mt-6 inline-flex rounded-xl bg-slate-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-violet-700">Browse the collection</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

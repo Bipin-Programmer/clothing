@@ -1,11 +1,33 @@
 from django.urls import path
 from . import views
 
-app_name = 'app'
 urlpatterns = [
     path('', views.home, name="home"),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('register/', views.signup_view, name='register'),
+    path('products/<int:pk>/', views.product_detail, name='product_detail'),
+    path('account/', views.customer_account, name='customer_account'),
+    path('orders/', views.order_history, name='order_history'),
     path('admin_dashboard/', views.admin_dashboard, name='admin_dashboard'),
+    path('admin_dashboard/staff/', views.staff_list, name='staff_list'),
+    path('admin_dashboard/staff/create/', views.staff_create, name='staff_create'),
+    path('admin_dashboard/staff/<int:pk>/edit/', views.staff_edit, name='staff_edit'),
+    path('admin_dashboard/staff/<int:pk>/delete/', views.staff_delete, name='staff_delete'),
+    path('admin_dashboard/brand/', views.brand_list, name='brand_list'),
+    path('admin_dashboard/brand/create/', views.brand_create, name='brand_create'),
+    path('admin_dashboard/brand/<int:pk>/edit/', views.brand_edit, name='brand_edit'),
+    path('admin_dashboard/brand/<int:pk>/delete/', views.brand_delete, name='brand_delete'),
+    path('admin_dashboard/category/', views.category_list, name='category_list'),
+    path('admin_dashboard/category/create/', views.category_create, name='category_create'),
+    path('admin_dashboard/category/<int:pk>/edit/', views.category_edit, name='category_edit'),
+    path('admin_dashboard/category/<int:pk>/delete/', views.category_delete, name='category_delete'),
+    path('admin_dashboard/product/', views.product_list, name='product_list'),
+    path('admin_dashboard/product/create/', views.product_create, name='product_create'),
+    path('admin_dashboard/product/<int:pk>/edit/', views.product_edit, name='product_edit'),
+    path('admin_dashboard/product/<int:pk>/delete/', views.product_delete, name='product_delete'),
+    path('admin_dashboard/product-variants/', views.product_variants_list, name='product_variants_list'),
+    path('admin_dashboard/product-variants/create/', views.product_variants_create, name='product_variants_create'),
+    path('admin_dashboard/product-variants/<int:pk>/edit/', views.product_variants_edit, name='product_variants_edit'),
+    path('admin_dashboard/product-variants/<int:pk>/delete/', views.product_variants_delete, name='product_variants_delete'),
 ]

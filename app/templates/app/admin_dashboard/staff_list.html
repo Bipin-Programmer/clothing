@@ -1,0 +1,44 @@
+{% extends 'app/admin_dashboard/admin_base.html' %}
+{% block workdesk %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600">People</p>
+        <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950">Staff</h1>
+        <p class="mt-1 text-sm text-slate-500">Manage your team and their store roles.</p>
+    </div>
+    <a href="{% url 'staff_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700"><span aria-hidden="true">+</span> Add staff</a>
+</div>
+{% if profiles %}
+<div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[620px] text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr><th class="px-5 py-4 font-bold">Team member</th><th class="px-5 py-4 font-bold">Role</th><th class="px-5 py-4 font-bold">Phone</th><th class="px-5 py-4 text-right font-bold">Actions</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for profile in profiles %}
+                <tr class="transition hover:bg-slate-50/80">
+                    <td class="px-5 py-4 font-semibold text-slate-900">{{ profile.user_id.username }}</td>
+                    <td class="px-5 py-4"><span class="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700">{{ profile.get_position_display }}</span></td>
+                    <td class="px-5 py-4 text-slate-600">{{ profile.phone }}</td>
+                    <td class="px-5 py-4 text-right"><a href="{% url 'staff_edit' profile.pk %}" class="font-semibold text-violet-700 hover:text-violet-900">Edit</a><span class="px-2 text-slate-300">·</span><a href="{% url 'staff_delete' profile.pk %}" class="font-semibold text-rose-600 hover:text-rose-800">Delete</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if profiles.has_other_pages %}
+<nav class="mt-6 flex items-center justify-center gap-4" aria-label="Staff pages">
+    {% if profiles.has_previous %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ profiles.previous_page_number }}">Previous</a>{% endif %}
+    <span class="text-sm text-slate-500">Page {{ profiles.number }} of {{ profiles.paginator.num_pages }}</span>
+    {% if profiles.has_next %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ profiles.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+    <h2 class="font-bold text-slate-900">No team members yet</h2>
+    <p class="mt-2 text-sm text-slate-500">Add a staff member to help manage your store.</p>
+</div>
+{% endif %}
+{% endblock %}

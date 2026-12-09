@@ -1,6 +1,20 @@
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
+from PIL import Image
+from .models import (
+    Address,
+    Brands,
+    Categories,
+    Order_Items,
+    Orders,
+    Products,
+    Product_Variants,
+    Staff_Profile,
+)
 
 # Create your tests here.
 class AuthenticationUrlTests(TestCase):
@@ -21,3 +35,227 @@ class AuthenticationUrlTests(TestCase):
 
         self.client.get(reverse('logout'))
         self.assertFalse('_auth_user_id' in self.client.session)
+
+    def test_admin_dashboard_link_is_only_visible_to_admin_group(self):
+        ordinary_user = User.objects.create_user(username="ordinary")
+        self.client.force_login(ordinary_user)
+
+        response = self.client.get(reverse("home"))
+        self.assertNotContains(response, reverse("admin_dashboard"))
+
+        admin_group, _ = Group.objects.get_or_create(name="admin")
+        admin_user = User.objects.create_user(username="admin")
+        admin_user.groups.add(admin_group)
+        self.client.force_login(admin_user)
+
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, reverse("admin_dashboard"))
+
+
+class ProductVariantAdminTests(TestCase):
+    def setUp(self):
+        admin_group, _ = Group.objects.get_or_create(name="admin")
+        self.user = User.objects.create_user(username="admin", password="StrongPass123!")
+        self.user.groups.add(admin_group)
+        self.client.force_login(self.user)
+        self.brand = Brands.objects.create(
+            name="Brand", description="Description", image="brands/test.png"
+        )
+        self.category = Categories.objects.create(
+            name="Category", description="Description", image="categories/test.png"
+        )
+        self.product = Products.objects.create(
+            brand_id=self.brand,
+            category_id=self.category,
+            name="Shirt",
+            description="Description",
+            price="20.00",
+            image="products/test.png",
+        )
+
+    def create_variant(self, size="M", color="Blue"):
+        return Product_Variants.objects.create(
+            product_id=self.product,
+            size=size,
+            color=color,
+            price="20.00",
+            image="product_variants/test.png",
+        )
+
+    def test_variant_list_paginates_and_create_route_is_available(self):
+        for index in range(11):
+            self.create_variant(size=str(index))
+
+        response = self.client.get(reverse("product_variants_list"), {"page": 2})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["variants"]), 1)
+        self.assertContains(response, "Page 2 of 2")
+        self.assertContains(response, reverse("product_variants_create"))
+
+    def test_variant_can_be_created_with_its_image(self):
+        image_buffer = BytesIO()
+        Image.new("RGB", (1, 1)).save(image_buffer, format="PNG")
+        image = SimpleUploadedFile(
+            "variant.png",
+            image_buffer.getvalue(),
+            content_type="image/png",
+        )
+
+        response = self.client.post(
+            reverse("product_variants_create"),
+            {
+                "product_id": self.product.pk,
+                "size": "M",
+                "color": "Green",
+                "price": "22.00",
+                "image": image,
+            },
+        )
+
+        self.assertRedirects(response, reverse("product_variants_list"))
+        self.assertTrue(
+            Product_Variants.objects.filter(
+                product_id=self.product, size="M", color="Green"
+            ).exists()
+        )
+
+    def test_edit_and_delete_target_the_variant_not_its_product(self):
+        variant = self.create_variant()
+
+        response = self.client.post(
+            reverse("product_variants_edit", args=[variant.pk]),
+            {
+                "product_id": self.product.pk,
+                "size": "L",
+                "color": "Red",
+                "price": "25.00",
+            },
+        )
+
+        self.assertRedirects(response, reverse("product_variants_list"))
+        variant.refresh_from_db()
+        self.assertEqual(variant.size, "L")
+        self.assertTrue(Products.objects.filter(pk=self.product.pk).exists())
+
+        response = self.client.post(reverse("product_variants_delete", args=[variant.pk]))
+
+        self.assertRedirects(response, reverse("product_variants_list"))
+        self.assertFalse(Product_Variants.objects.filter(pk=variant.pk).exists())
+        self.assertTrue(Products.objects.filter(pk=self.product.pk).exists())
+
+
+class CustomerStoreTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="customer",
+            password="StrongPass123!",
+            email="customer@example.com",
+        )
+        self.brand = Brands.objects.create(
+            name="Brand", description="Description", image="brands/test.png"
+        )
+        self.category = Categories.objects.create(
+            name="Category", description="Description", image="categories/test.png"
+        )
+        self.product = Products.objects.create(
+            brand_id=self.brand,
+            category_id=self.category,
+            name="T-shirt",
+            description="Cotton shirt",
+            price="20.00",
+            image="products/test.png",
+        )
+        self.variant = Product_Variants.objects.create(
+            product_id=self.product,
+            size="M",
+            color="Blue",
+            price="22.00",
+            image="product_variants/test.png",
+        )
+        self.client.force_login(self.user)
+
+    def test_customer_can_browse_products_and_variants(self):
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "T-shirt")
+        self.assertContains(
+            response, reverse("product_detail", args=[self.product.pk])
+        )
+
+        response = self.client.get(
+            reverse("product_detail", args=[self.product.pk])
+        )
+        self.assertContains(response, "Blue")
+        self.assertContains(response, "Size: M")
+
+    def test_customer_can_update_account_details(self):
+        response = self.client.post(
+            reverse("customer_account"),
+            {
+                "first_name": "Casey",
+                "last_name": "Customer",
+                "email": "casey@example.com",
+            },
+        )
+
+        self.assertRedirects(response, reverse("customer_account"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Casey")
+        self.assertEqual(self.user.email, "casey@example.com")
+
+    def test_order_history_shows_only_current_users_order_items(self):
+        address = Address.objects.create(
+            user_id=self.user,
+            address="123 Main Street",
+            city="Town",
+            state="State",
+            zip_code="12345",
+            country="Country",
+        )
+        staff_user = User.objects.create_user(username="staff")
+        staff_profile = Staff_Profile.objects.create(
+            user_id=staff_user, position="admin", phone="555-0100"
+        )
+        order = Orders.objects.create(
+            user_id=self.user,
+            address_id=address,
+            handelled_by=staff_profile,
+            status=Orders.Status.PENDING,
+        )
+        Order_Items.objects.create(
+            order_id=order,
+            product_id=self.product,
+            product_variant_id=self.variant,
+            quantity=2,
+            price="22.00",
+        )
+
+        other_user = User.objects.create_user(username="other-customer")
+        other_address = Address.objects.create(
+            user_id=other_user,
+            address="456 Other Street",
+            city="Town",
+            state="State",
+            zip_code="67890",
+            country="Country",
+        )
+        other_order = Orders.objects.create(
+            user_id=other_user,
+            address_id=other_address,
+            handelled_by=staff_profile,
+            status=Orders.Status.PENDING,
+        )
+        Order_Items.objects.create(
+            order_id=other_order,
+            product_id=self.product,
+            product_variant_id=self.variant,
+            quantity=1,
+            price="22.00",
+        )
+
+        response = self.client.get(reverse("order_history"))
+
+        self.assertContains(response, "Order #{}".format(order.pk))
+        self.assertContains(response, "Quantity: 2")
+        self.assertNotContains(response, "Order #{}".format(other_order.pk))

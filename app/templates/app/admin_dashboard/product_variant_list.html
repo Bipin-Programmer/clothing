@@ -1,0 +1,45 @@
+{% extends 'app/admin_dashboard/admin_base.html' %}
+{% block workdesk %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600">Catalog</p>
+        <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950">Product variants</h1>
+        <p class="mt-1 text-sm text-slate-500">Sizes, colors, and pricing for your products.</p>
+    </div>
+    <a href="{% url 'product_variants_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700"><span aria-hidden="true">+</span> Add variant</a>
+</div>
+{% if variants %}
+<div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr><th class="px-5 py-4 font-bold">Product</th><th class="px-5 py-4 font-bold">Size / Color</th><th class="px-5 py-4 font-bold">Price</th><th class="px-5 py-4 text-right font-bold">Actions</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for variant in variants %}
+                <tr class="transition hover:bg-slate-50/80">
+                    <td class="px-5 py-4"><div class="flex items-center gap-3">{% if variant.image %}<img src="{{ variant.image.url }}" alt="{{ variant.product_id.name }} {{ variant.color }}" class="h-12 w-12 rounded-xl border border-slate-100 object-cover">{% else %}<span class="grid h-12 w-12 place-items-center rounded-xl bg-slate-100 font-bold text-slate-500">{{ variant.product_id.name|slice:":1" }}</span>{% endif %}<span class="font-semibold text-slate-900">{{ variant.product_id.name }}</span></div></td>
+                    <td class="px-5 py-4 text-slate-600">{{ variant.size }}<span class="px-1 text-slate-300">/</span>{{ variant.color }}</td>
+                    <td class="px-5 py-4 font-semibold text-slate-900">{{ variant.price }}</td>
+                    <td class="px-5 py-4 text-right"><a href="{% url 'product_variants_edit' variant.pk %}" class="font-semibold text-violet-700 hover:text-violet-900">Edit</a><span class="px-2 text-slate-300">·</span><a href="{% url 'product_variants_delete' variant.pk %}" class="font-semibold text-rose-600 hover:text-rose-800">Delete</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if variants.has_other_pages %}
+<nav class="mt-6 flex items-center justify-center gap-4" aria-label="Product variant pages">
+    {% if variants.has_previous %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ variants.previous_page_number }}">Previous</a>{% endif %}
+    <span class="text-sm text-slate-500">Page {{ variants.number }} of {{ variants.paginator.num_pages }}</span>
+    {% if variants.has_next %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ variants.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+    <h2 class="font-bold text-slate-900">No variants yet</h2>
+    <p class="mt-2 text-sm text-slate-500">Add size and color options to a product to get started.</p>
+    <a href="{% url 'product_variants_create' %}" class="mt-5 inline-flex rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-700">Add a variant</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,13 +1,53 @@
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
-from .forms import SignUpForm
+from django.core.paginator import Paginator
+from .forms import CustomerAccountForm, SignUpForm, StaffProfileForm
+from .models import Brands, Categories, Orders, Products, Product_Variants, Staff_Profile
 from django.contrib import messages
-from .decorators import staff_permission_required
+from .decorators import group_required
+from .utils import assign_position_group, remove_position_groups
+from .forms import BrandForm, CategorieForm, ProductForm, ProductVarientForm
+
 # Create your views here.
 def home(request):
-    return render(request,'app/home.html')
+    products = Paginator(Products.objects.order_by("pk"), 12).get_page(
+        request.GET.get("page")
+    )
+    return render(request, "app/home.html", {"products": products})
+
+
+def product_detail(request, pk):
+    product = get_object_or_404(
+        Products.objects.prefetch_related("product_variants_set"), pk=pk
+    )
+    return render(request, "app/product_detail.html", {"product": product})
+
+
+@login_required
+def customer_account(request):
+    form = CustomerAccountForm(
+        request.POST or None,
+        instance=request.user,
+    )
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Account details updated.")
+        return redirect("customer_account")
+    return render(request, "app/customer_account.html", {"form": form})
+
+
+@login_required
+def order_history(request):
+    orders = Orders.objects.filter(user_id=request.user).select_related(
+        "address_id"
+    ).prefetch_related(
+        "order_items_set__product_id",
+        "order_items_set__product_variant_id",
+    ).order_by("-created_at", "-pk")
+    orders = Paginator(orders, 10).get_page(request.GET.get("page"))
+    return render(request, "app/order_history.html", {"orders": orders})
 
 def login_view(request):
     if request.user.is_authenticated:
@@ -48,6 +88,216 @@ def signup_view(request):
 
 # admin views
 @login_required
-@staff_permission_required(permissions=('admin'))
+@group_required(permissions=('admin',))
 def admin_dashboard(request):
-    return render(request,'app/admin_dashboard.html')
+    return render(request,'app/admin_dashboard/admin_dashboard.html')
+
+
+@group_required(permissions=("admin",))
+def staff_list(request):
+    profiles = Paginator(
+        Staff_Profile.objects.select_related("user_id").order_by("pk"), 10
+    ).get_page(request.GET.get("page"))
+    return render(request, "app/admin_dashboard/staff_list.html", {"profiles": profiles})
+
+@login_required
+@group_required(permissions=("admin"))
+def staff_create(request):
+    form = StaffProfileForm(request.POST or None)
+    if form.is_valid():
+        profile = form.save()
+        assign_position_group(profile.user_id, profile.position)
+        messages.success(request, "Staff added.")
+        return redirect("staff_list")
+    return render(request, "app/admin_dashboard/staff_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin", "super_admin"))
+def staff_edit(request, pk):
+    profile = get_object_or_404(Staff_Profile, pk=pk)
+    form = StaffProfileForm(request.POST or None, instance=profile)
+    if form.is_valid():
+        profile = form.save()
+        assign_position_group(profile.user_id, profile.position)
+        messages.success(request, "Staff updated.")
+        return redirect("staff_list")
+    return render(request, "app/admin_dashboard/staff_form.html", {"form": form})
+
+@login_required
+@group_required(permissions = ("admin"))
+def staff_delete(request, pk):
+    profile = get_object_or_404(Staff_Profile, pk=pk)
+    if request.method == "POST":
+        remove_position_groups(profile.user_id)
+        profile.delete()
+        return redirect("staff_list")
+    return render(request, "app/admin_dashboard/staff_confirm_delete.html", {"profile": profile})
+
+
+@login_required
+@group_required(permissions=("admin",))
+def brand_list(request):
+    brands = Paginator(Brands.objects.order_by("pk"), 10).get_page(
+        request.GET.get("page")
+    )
+    return render(request, "app/admin_dashboard/brand_list.html", {"brands": brands})
+
+@login_required
+@group_required(permissions=("admin",))
+def brand_create(request):
+    form = BrandForm(request.POST or None, request.FILES or None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Brand added.")
+        return redirect("brand_list")
+    return render(request, "app/admin_dashboard/brand_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin",))
+def brand_edit(request, pk):
+    brand = get_object_or_404(Brands, pk=pk)
+    form = BrandForm(request.POST or None, request.FILES or None, instance=brand)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Brand updated.")
+        return redirect("brand_list")
+    return render(request, "app/admin_dashboard/brand_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin",))
+def brand_delete(request, pk):
+    brand = get_object_or_404(Brands, pk=pk)
+    if request.method == "POST":
+        brand.delete()
+        messages.success(request, "Brand deleted.")
+        return redirect("brand_list")
+    return render(request, "app/admin_dashboard/brand_confirm_delete.html", {"brand": brand})
+
+
+@login_required
+@group_required(permissions=("admin",))
+def category_list(request):
+    categories = Paginator(Categories.objects.order_by("pk"), 10).get_page(
+        request.GET.get("page")
+    )
+    return render(request, "app/admin_dashboard/category_list.html", {"categories": categories})
+
+@login_required
+@group_required(permissions=("admin",))
+def category_create(request):
+    form = CategorieForm(request.POST or None, request.FILES or None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Category added.")
+        return redirect("category_list")
+    return render(request, "app/admin_dashboard/category_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin",))
+def category_edit(request, pk):
+    category = get_object_or_404(Categories, pk=pk)
+    form = CategorieForm(request.POST or None, request.FILES or None, instance=category)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Category updated.")
+        return redirect("category_list")
+    return render(request, "app/admin_dashboard/category_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin",))
+def category_delete(request, pk):
+    category = get_object_or_404(Categories, pk=pk)
+    if request.method == "POST":
+        category.delete()
+        messages.success(request, "Category deleted.")
+        return redirect("category_list")
+    return render(request, "app/admin_dashboard/category_confirm_delete.html", {"category": category})
+
+
+@login_required
+@group_required(permissions=("admin",))
+def product_list(request):
+    products = Paginator(
+        Products.objects.select_related("brand_id", "category_id").order_by("pk"),
+        10,
+    ).get_page(request.GET.get("page"))
+    return render(request, "app/admin_dashboard/product_list.html", {"products": products})
+
+@login_required
+@group_required(permissions=("admin",))
+def product_create(request):
+    form = ProductForm(request.POST or None, request.FILES or None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Product added.")
+        return redirect("product_list")
+    return render(request, "app/admin_dashboard/product_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin",))
+def product_edit(request, pk):
+    product = get_object_or_404(Products, pk=pk)
+    form = ProductForm(request.POST or None, request.FILES or None, instance=product)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Product updated.")
+        return redirect("product_list")
+    return render(request, "app/admin_dashboard/product_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin",))
+def product_delete(request, pk):
+    product = get_object_or_404(Products, pk=pk)
+    if request.method == "POST":
+        product.delete()
+        messages.success(request, "Product deleted.")
+        return redirect("product_list")
+    return render(request, "app/admin_dashboard/product_confirm_delete.html", {"product": product})
+
+@login_required
+@group_required(permissions=("admin",))
+def product_variants_create(request):
+    form = ProductVarientForm(request.POST or None, request.FILES or None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Product variant added.")
+        return redirect("product_variants_list")
+    return render(request, "app/admin_dashboard/product_variant_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin",))
+def product_variants_edit(request, pk):
+    variant = get_object_or_404(Product_Variants, pk=pk)
+    form = ProductVarientForm(
+        request.POST or None, request.FILES or None, instance=variant
+    )
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Product variant updated.")
+        return redirect("product_variants_list")
+    return render(request, "app/admin_dashboard/product_variant_form.html", {"form": form})
+
+@login_required
+@group_required(permissions=("admin",))
+def product_variants_delete(request, pk):
+    variant = get_object_or_404(Product_Variants, pk=pk)
+    if request.method == "POST":
+        variant.delete()
+        messages.success(request, "Product variant deleted.")
+        return redirect("product_variants_list")
+    return render(
+        request,
+        "app/admin_dashboard/product_variant_confirm_delete.html",
+        {"variant": variant},
+    )
+
+
+@login_required
+@group_required(permissions=("admin",))
+def product_variants_list(request):
+    variants = Paginator(
+        Product_Variants.objects.select_related("product_id").order_by("pk"), 10
+    ).get_page(request.GET.get("page"))
+    return render(
+        request, "app/admin_dashboard/product_variant_list.html", {"variants": variants}
+    )

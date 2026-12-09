@@ -1,0 +1,43 @@
+{% extends 'app/admin_dashboard/admin_base.html' %}
+{% block workdesk %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600">Catalog</p>
+        <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950">Brands</h1>
+        <p class="mt-1 text-sm text-slate-500">Manage the labels and stories behind your collection.</p>
+    </div>
+    <a href="{% url 'brand_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700"><span aria-hidden="true">+</span> Add brand</a>
+</div>
+{% if brands %}
+<div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[680px] text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr><th class="px-5 py-4 font-bold">Brand</th><th class="px-5 py-4 font-bold">Description</th><th class="px-5 py-4 text-right font-bold">Actions</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for brand in brands %}
+                <tr class="transition hover:bg-slate-50/80">
+                    <td class="px-5 py-4"><div class="flex items-center gap-3">{% if brand.image %}<img src="{{ brand.image.url }}" alt="{{ brand.name }}" class="h-11 w-11 rounded-xl border border-slate-100 object-cover">{% else %}<span class="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 font-bold text-slate-500">{{ brand.name|slice:":1" }}</span>{% endif %}<span class="font-semibold text-slate-900">{{ brand.name }}</span></div></td>
+                    <td class="max-w-md px-5 py-4 text-slate-600">{{ brand.description|truncatewords:18 }}</td>
+                    <td class="px-5 py-4 text-right"><a href="{% url 'brand_edit' brand.pk %}" class="font-semibold text-violet-700 hover:text-violet-900">Edit</a><span class="px-2 text-slate-300">·</span><a href="{% url 'brand_delete' brand.pk %}" class="font-semibold text-rose-600 hover:text-rose-800">Delete</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if brands.has_other_pages %}
+<nav class="mt-6 flex items-center justify-center gap-4" aria-label="Brand pages">
+    {% if brands.has_previous %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ brands.previous_page_number }}">Previous</a>{% endif %}
+    <span class="text-sm text-slate-500">Page {{ brands.number }} of {{ brands.paginator.num_pages }}</span>
+    {% if brands.has_next %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ brands.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+    <h2 class="font-bold text-slate-900">No brands yet</h2>
+    <p class="mt-2 text-sm text-slate-500">Add your first brand to start organizing your catalog.</p>
+</div>
+{% endif %}
+{% endblock %}

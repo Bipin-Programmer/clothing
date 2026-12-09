@@ -1,0 +1,21 @@
+{% extends 'app/admin_dashboard/admin_base.html' %}
+{% block workdesk %}
+<div class="mx-auto max-w-2xl">
+    <a href="{% url 'staff_list' %}" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-violet-700"><span aria-hidden="true">←</span> Back to staff</a>
+    <div class="mb-6 mt-5">
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600">People</p>
+        <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950">{% if form.instance.pk %}Edit staff member{% else %}Add staff member{% endif %}</h1>
+        <p class="mt-1 text-sm text-slate-500">Set up the account and role for your store team.</p>
+    </div>
+    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <div class="mt-7 flex flex-wrap gap-3 border-t border-slate-100 pt-5">
+                <button type="submit" class="rounded-xl bg-slate-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-violet-700 focus:outline-none focus:ring-4 focus:ring-violet-200">Save staff member</button>
+                <a href="{% url 'staff_list' %}" class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50">Cancel</a>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

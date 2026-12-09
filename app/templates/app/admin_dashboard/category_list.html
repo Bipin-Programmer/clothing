@@ -1,0 +1,43 @@
+{% extends 'app/admin_dashboard/admin_base.html' %}
+{% block workdesk %}
+<div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600">Catalog</p>
+        <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950">Categories</h1>
+        <p class="mt-1 text-sm text-slate-500">Make it simple for shoppers to find what they need.</p>
+    </div>
+    <a href="{% url 'category_create' %}" class="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700"><span aria-hidden="true">+</span> Add category</a>
+</div>
+{% if categories %}
+<div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[620px] text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <tr><th class="px-5 py-4 font-bold">Category</th><th class="px-5 py-4 font-bold">Description</th><th class="px-5 py-4 text-right font-bold">Actions</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for category in categories %}
+                <tr class="transition hover:bg-slate-50/80">
+                    <td class="px-5 py-4"><div class="flex items-center gap-3">{% if category.image %}<img src="{{ category.image.url }}" alt="{{ category.name }}" class="h-11 w-11 rounded-xl border border-slate-100 object-cover">{% else %}<span class="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 font-bold text-slate-500">{{ category.name|slice:":1" }}</span>{% endif %}<span class="font-semibold text-slate-900">{{ category.name }}</span></div></td>
+                    <td class="max-w-md px-5 py-4 text-slate-600">{{ category.description|truncatewords:18 }}</td>
+                    <td class="px-5 py-4 text-right"><a href="{% url 'category_edit' category.pk %}" class="font-semibold text-violet-700 hover:text-violet-900">Edit</a><span class="px-2 text-slate-300">·</span><a href="{% url 'category_delete' category.pk %}" class="font-semibold text-rose-600 hover:text-rose-800">Delete</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% if categories.has_other_pages %}
+<nav class="mt-6 flex items-center justify-center gap-4" aria-label="Category pages">
+    {% if categories.has_previous %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ categories.previous_page_number }}">Previous</a>{% endif %}
+    <span class="text-sm text-slate-500">Page {{ categories.number }} of {{ categories.paginator.num_pages }}</span>
+    {% if categories.has_next %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ categories.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+    <h2 class="font-bold text-slate-900">No categories yet</h2>
+    <p class="mt-2 text-sm text-slate-500">Create a category to organize your products.</p>
+</div>
+{% endif %}
+{% endblock %}

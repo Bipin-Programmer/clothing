@@ -1,8 +1,26 @@
-<nav>
-    {% if user.is_authenticated %}
-    <a href="{% url 'logout' %}">Logout</a>
-    {% else %}
-    <a href="{% url 'login' %}">Login</a>
-    <a href="{% url 'register' %}">Register</a>
-    {% endif %}
-</nav>
+{% load group_tags %}
+<header class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-xl">
+    <nav class="mx-auto flex max-w-screen-2xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8" aria-label="Main navigation">
+        <a href="{% url 'home' %}" class="group flex shrink-0 items-center gap-3">
+            <span class="grid h-10 w-10 place-items-center rounded-2xl bg-slate-950 text-sm font-black text-white shadow-soft transition group-hover:bg-violet-600">C</span>
+            <span>
+                <span class="block text-sm font-black tracking-[0.18em] text-slate-950">CLOTHING</span>
+                <span class="hidden text-[11px] font-medium text-slate-500 sm:block">Everyday, elevated</span>
+            </span>
+        </a>
+        <div class="flex flex-wrap items-center justify-end gap-1 sm:gap-2">
+            <a href="{% url 'home' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">Shop</a>
+            {% if user.is_authenticated %}
+            <a href="{% url 'customer_account' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">Account</a>
+            <a href="{% url 'order_history' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">Orders</a>
+            {% if user|has_group:"admin" %}
+            <a href="{% url 'admin_dashboard' %}" class="rounded-xl bg-violet-50 px-3 py-2 text-sm font-bold text-violet-700 transition hover:bg-violet-100">Admin</a>
+            {% endif %}
+            <a href="{% url 'logout' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-950">Log out</a>
+            {% else %}
+            <a href="{% url 'login' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">Log in</a>
+            <a href="{% url 'register' %}" class="rounded-xl bg-slate-950 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-violet-700">Create account</a>
+            {% endif %}
+        </div>
+    </nav>
+</header>

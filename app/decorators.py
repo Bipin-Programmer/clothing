@@ -1,7 +1,7 @@
 from functools import wraps
 from django.http import HttpResponseForbidden
 
-def staff_permission_required(permissions=()):
+def group_required(permissions=()):
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
@@ -16,9 +16,9 @@ def staff_permission_required(permissions=()):
         return wrapper
     return decorator
 
-def admin_permission_required(view_func):
-    @wraps(view_func)
-    def wrapper(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return redirect("home")
-    return staff_permission_required(permissions=('admin'))(view_func)
+# def group_required(view_func):
+#     @wraps(view_func)
+#     def wrapper(request, *args, **kwargs):
+#         if not request.user.is_authenticated:
+#             return redirect("home")
+#     return staff_permission_required(permissions=('admin'))(view_func)
