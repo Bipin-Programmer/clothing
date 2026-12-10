@@ -1,0 +1,86 @@
+{% extends 'app/admin_dashboard/admin_base.html' %}
+{% block workdesk %}
+<div class="mb-6">
+    <p class="text-xs font-bold uppercase tracking-[0.18em] text-violet-600">Sales</p>
+    <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-950">Customer orders</h1>
+    <p class="mt-1 text-sm text-slate-500">Review purchased items, delivery details, and fulfillment status.</p>
+</div>
+{% if orders %}
+<div class="space-y-4">
+    {% for order in orders %}
+    <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-5 py-4">
+            <div>
+                <h2 class="font-bold text-slate-950">Order #{{ order.pk }}</h2>
+                <p class="mt-1 text-sm text-slate-500">Placed {{ order.created_at|date:"M j, Y" }} by {{ order.user_id.get_full_name|default:order.user_id.username }}</p>
+            </div>
+            <span class="rounded-full bg-violet-100 px-3 py-1.5 text-xs font-bold text-violet-800">{{ order.get_status_display }}</span>
+        </div>
+        <div class="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_250px]">
+            <div>
+                <h3 class="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">Items ordered</h3>
+                {% if order.order_items_set.all %}
+                <ul class="divide-y divide-slate-100">
+                    {% for item in order.order_items_set.all %}
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                        <div>
+                            <p class="font-semibold text-slate-900">{{ item.product_id.name }}</p>
+                            <p class="mt-1 text-sm text-slate-500">{{ item.product_variant_id.size }} · {{ item.product_variant_id.color }} · Quantity: {{ item.quantity }}</p>
+                        </div>
+                        <p class="text-sm font-bold text-slate-900">Unit price: {{ item.price }}</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="text-sm text-slate-500">No items are recorded for this order.</p>
+                {% endif %}
+            </div>
+            <div class="space-y-4">
+                <div class="rounded-xl bg-slate-50 p-4">
+                    <h3 class="text-sm font-bold text-slate-900">Customer</h3>
+                    <p class="mt-2 text-sm text-slate-600">{{ order.user_id.get_full_name|default:order.user_id.username }}</p>
+                    <p class="mt-1 break-all text-sm text-slate-500">{{ order.user_id.email|default:"No email provided" }}</p>
+                </div>
+                <div class="rounded-xl bg-slate-50 p-4">
+                    <h3 class="text-sm font-bold text-slate-900">Delivery address</h3>
+                    <p class="mt-2 text-sm leading-6 text-slate-600">{{ order.address_id }}</p>
+                </div>
+                <form method="post" action="{% url 'order_status_update' order.pk %}" class="rounded-xl border border-slate-200 p-4">
+                    {% csrf_token %}
+                    <label for="status-{{ order.pk }}" class="mb-2 block text-sm font-bold text-slate-900">Update status</label>
+                    <select id="status-{{ order.pk }}" name="status" class="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900">
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}"{% if order.status == value %} selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="mt-3 w-full rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-violet-700">Save status</button>
+                </form>
+                {% if order.order_status_history_set.all %}
+                <details class="text-sm">
+                    <summary class="cursor-pointer font-semibold text-slate-600">Status history</summary>
+                    <ul class="mt-2 space-y-1 text-slate-500">
+                        {% for entry in order.order_status_history_set.all %}
+                        <li>{{ entry.get_status_display }} · {{ entry.created_at|date:"M j, Y" }}</li>
+                        {% endfor %}
+                    </ul>
+                </details>
+                {% endif %}
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% if orders.has_other_pages %}
+<nav class="mt-6 flex items-center justify-center gap-4" aria-label="Order pages">
+    {% if orders.has_previous %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ orders.previous_page_number }}">Previous</a>{% endif %}
+    <span class="text-sm text-slate-500">Page {{ orders.number }} of {{ orders.paginator.num_pages }}</span>
+    {% if orders.has_next %}<a class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300 hover:text-violet-700" href="?page={{ orders.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+    <h2 class="font-bold text-slate-900">No customer orders yet</h2>
+    <p class="mt-2 text-sm text-slate-500">New orders will appear here when customers make a purchase.</p>
+</div>
+{% endif %}
+{% endblock %}

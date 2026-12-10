@@ -1,7 +1,7 @@
 from django import  forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm
-from .models import Staff_Profile
+from .models import Orders, Staff_Profile
 from .models import Brands
 from .models import Categories
 from .models import Products
@@ -45,4 +45,8 @@ class CustomerAccountForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ['first_name', 'last_name', 'email']
+
+
+class OrderStatusForm(forms.Form):
+    status = forms.ChoiceField(choices=Orders.Status.choices)
 

@@ -3,8 +3,18 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from .forms import CustomerAccountForm, SignUpForm, StaffProfileForm
-from .models import Brands, Categories, Orders, Products, Product_Variants, Staff_Profile
+from django.db import transaction
+from django.views.decorators.http import require_POST
+from .forms import CustomerAccountForm, OrderStatusForm, SignUpForm, StaffProfileForm
+from .models import (
+    Brands,
+    Categories,
+    Order_Status_History,
+    Orders,
+    Products,
+    Product_Variants,
+    Staff_Profile,
+)
 from django.contrib import messages
 from .decorators import group_required
 from .utils import assign_position_group, remove_position_groups
@@ -91,6 +101,48 @@ def signup_view(request):
 @group_required(permissions=('admin',))
 def admin_dashboard(request):
     return render(request,'app/admin_dashboard/admin_dashboard.html')
+
+
+@login_required
+@group_required(permissions=("admin",))
+def order_list(request):
+    orders = Orders.objects.select_related(
+        "user_id", "address_id"
+    ).prefetch_related(
+        "order_items_set__product_id",
+        "order_items_set__product_variant_id",
+        "order_status_history_set",
+    ).order_by("-created_at", "-pk")
+    orders = Paginator(orders, 10).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "app/admin_dashboard/order_list.html",
+        {"orders": orders, "status_choices": Orders.Status.choices},
+    )
+
+
+@login_required
+@group_required(permissions=("admin",))
+@require_POST
+def order_status_update(request, pk):
+    order = get_object_or_404(Orders, pk=pk)
+    form = OrderStatusForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Choose a valid order status.")
+        return redirect("order_list")
+
+    new_status = form.cleaned_data["status"]
+    if order.status == new_status:
+        messages.info(request, "The order already has that status.")
+        return redirect("order_list")
+
+    with transaction.atomic():
+        order.status = new_status
+        order.save()
+        Order_Status_History.objects.create(order_id=order, status=new_status)
+
+    messages.success(request, "Order #{} status updated.".format(order.pk))
+    return redirect("order_list")
 
 
 @group_required(permissions=("admin",))

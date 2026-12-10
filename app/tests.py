@@ -145,6 +145,117 @@ class ProductVariantAdminTests(TestCase):
         self.assertTrue(Products.objects.filter(pk=self.product.pk).exists())
 
 
+class AdminOrderTests(TestCase):
+    def setUp(self):
+        admin_group, _ = Group.objects.get_or_create(name="admin")
+        self.admin = User.objects.create_user(username="store-admin")
+        self.admin.groups.add(admin_group)
+        self.client.force_login(self.admin)
+        self.customer = User.objects.create_user(
+            username="order-customer",
+            email="customer@example.com",
+            first_name="Casey",
+        )
+        self.staff_profile = Staff_Profile.objects.create(
+            user_id=self.admin, position="admin", phone="555-0100"
+        )
+        self.address = Address.objects.create(
+            user_id=self.customer,
+            address="123 Main Street",
+            city="Town",
+            state="State",
+            zip_code="12345",
+            country="Country",
+        )
+        self.brand = Brands.objects.create(
+            name="Brand", description="Description", image="brands/test.png"
+        )
+        self.category = Categories.objects.create(
+            name="Category", description="Description", image="categories/test.png"
+        )
+        self.product = Products.objects.create(
+            brand_id=self.brand,
+            category_id=self.category,
+            name="Order shirt",
+            description="Description",
+            price="20.00",
+            image="products/test.png",
+        )
+        self.variant = Product_Variants.objects.create(
+            product_id=self.product,
+            size="M",
+            color="Blue",
+            price="22.00",
+            image="product_variants/test.png",
+        )
+        self.order = Orders.objects.create(
+            user_id=self.customer,
+            address_id=self.address,
+            handelled_by=self.staff_profile,
+            status=Orders.Status.PENDING,
+        )
+        Order_Items.objects.create(
+            order_id=self.order,
+            product_id=self.product,
+            product_variant_id=self.variant,
+            quantity=2,
+            price="22.00",
+        )
+
+    def test_admin_can_review_orders_and_update_status_history(self):
+        dashboard_response = self.client.get(reverse("admin_dashboard"))
+        self.assertContains(dashboard_response, reverse("order_list"))
+
+        response = self.client.get(reverse("order_list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Order #{}".format(self.order.pk))
+        self.assertContains(response, "Casey")
+        self.assertContains(response, "Order shirt")
+        self.assertContains(response, "Quantity: 2")
+        self.assertContains(response, reverse("order_status_update", args=[self.order.pk]))
+
+        response = self.client.post(
+            reverse("order_status_update", args=[self.order.pk]),
+            {"status": Orders.Status.PROCESSING},
+        )
+
+        self.assertRedirects(response, reverse("order_list"))
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Orders.Status.PROCESSING)
+        self.assertEqual(
+            list(self.order.order_status_history_set.values_list("status", flat=True)),
+            [Orders.Status.PROCESSING],
+        )
+
+    def test_order_status_update_rejects_invalid_status(self):
+        response = self.client.post(
+            reverse("order_status_update", args=[self.order.pk]),
+            {"status": "not-a-status"},
+        )
+
+        self.assertRedirects(response, reverse("order_list"))
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Orders.Status.PENDING)
+        self.assertFalse(self.order.order_status_history_set.exists())
+
+    def test_non_admin_cannot_view_or_update_orders(self):
+        customer_client = self.client
+        ordinary_user = User.objects.create_user(username="ordinary-user")
+        customer_client.force_login(ordinary_user)
+
+        self.assertEqual(customer_client.get(reverse("order_list")).status_code, 403)
+        self.assertEqual(
+            customer_client.post(
+                reverse("order_status_update", args=[self.order.pk]),
+                {"status": Orders.Status.SHIPPED},
+            ).status_code,
+            403,
+        )
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Orders.Status.PENDING)
+
+
 class CustomerStoreTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
