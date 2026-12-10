@@ -86,7 +86,9 @@ class Staff_Profile(models.Model):
 class Orders(models.Model):
     user_id = models.ForeignKey(User, on_delete=models.CASCADE)
     address_id = models.ForeignKey(Address, on_delete=models.CASCADE)
-    handelled_by = models.ForeignKey(Staff_Profile,on_delete= models.CASCADE)
+    handelled_by = models.ForeignKey(
+        Staff_Profile, on_delete=models.CASCADE, null=True, blank=True
+    )
     class Status(models.TextChoices):
         PENDING = 'pending'
         PROCESSING = 'processing'

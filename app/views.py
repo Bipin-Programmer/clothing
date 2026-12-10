@@ -5,10 +5,20 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.views.decorators.http import require_POST
-from .forms import CustomerAccountForm, OrderStatusForm, SignUpForm, StaffProfileForm
+from .forms import (
+    AddToCartForm,
+    CartQuantityForm,
+    CheckoutAddressForm,
+    CustomerAccountForm,
+    OrderStatusForm,
+    SignUpForm,
+    StaffProfileForm,
+)
 from .models import (
+    Address,
     Brands,
     Categories,
+    Order_Items,
     Order_Status_History,
     Orders,
     Products,
@@ -32,7 +42,169 @@ def product_detail(request, pk):
     product = get_object_or_404(
         Products.objects.prefetch_related("product_variants_set"), pk=pk
     )
-    return render(request, "app/product_detail.html", {"product": product})
+    return render(
+        request,
+        "app/product_detail.html",
+        {"product": product, "cart_form": AddToCartForm(product=product)},
+    )
+
+
+def _cart_items(request):
+    stored_cart = request.session.get("cart", {})
+    if not isinstance(stored_cart, dict):
+        stored_cart = {}
+
+    quantities = {}
+    for variant_id, quantity in stored_cart.items():
+        try:
+            variant_id = int(variant_id)
+            quantity = int(quantity)
+        except (TypeError, ValueError):
+            continue
+        if variant_id > 0 and 1 <= quantity <= 99:
+            quantities[variant_id] = quantity
+
+    variants = Product_Variants.objects.filter(pk__in=quantities).select_related(
+        "product_id"
+    )
+    items = [
+        {
+            "variant": variant,
+            "quantity": quantities[variant.pk],
+            "subtotal": variant.price * quantities[variant.pk],
+        }
+        for variant in variants
+    ]
+    request.session["cart"] = {
+        str(item["variant"].pk): item["quantity"] for item in items
+    }
+    return items
+
+
+@login_required
+def cart_view(request):
+    items = _cart_items(request)
+    total = sum((item["subtotal"] for item in items), start=0)
+    return render(request, "app/cart.html", {"items": items, "total": total})
+
+
+@login_required
+@require_POST
+def cart_add(request, pk):
+    product = get_object_or_404(Products, pk=pk)
+    form = AddToCartForm(request.POST, product=product)
+    if not form.is_valid():
+        messages.error(request, "Choose an available option and quantity.")
+        return redirect("product_detail", pk=pk)
+
+    variant = form.cleaned_data["variant"]
+    cart = request.session.get("cart", {})
+    if not isinstance(cart, dict):
+        cart = {}
+    try:
+        current_quantity = int(cart.get(str(variant.pk), 0))
+    except (TypeError, ValueError):
+        current_quantity = 0
+    if not 1 <= current_quantity <= 99:
+        current_quantity = 0
+    cart[str(variant.pk)] = min(
+        current_quantity + form.cleaned_data["quantity"], 99
+    )
+    request.session["cart"] = cart
+    messages.success(request, "Added {} to your cart.".format(product.name))
+    return redirect("cart")
+
+
+@login_required
+@require_POST
+def cart_update(request, variant_id):
+    form = CartQuantityForm(request.POST)
+    cart = request.session.get("cart", {})
+    if not isinstance(cart, dict) or str(variant_id) not in cart:
+        messages.error(request, "That item is not in your cart.")
+        return redirect("cart")
+    if not form.is_valid():
+        messages.error(request, "Choose a quantity between 1 and 99.")
+        return redirect("cart")
+
+    cart[str(variant_id)] = form.cleaned_data["quantity"]
+    request.session["cart"] = cart
+    messages.success(request, "Cart quantity updated.")
+    return redirect("cart")
+
+
+@login_required
+@require_POST
+def cart_remove(request, variant_id):
+    cart = request.session.get("cart", {})
+    if isinstance(cart, dict):
+        cart.pop(str(variant_id), None)
+    request.session["cart"] = cart
+    messages.success(request, "Item removed from your cart.")
+    return redirect("cart")
+
+
+@login_required
+def checkout(request):
+    items = _cart_items(request)
+    if not items:
+        messages.error(request, "Your cart is empty.")
+        return redirect("cart")
+
+    form = CheckoutAddressForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            # Reload current variants so the order records current prices and products.
+            cart_quantities = request.session["cart"]
+            variants = list(
+                Product_Variants.objects.select_for_update()
+                .filter(pk__in=[int(key) for key in cart_quantities])
+                .select_related("product_id")
+            )
+            if len(variants) != len(cart_quantities):
+                request.session["cart"] = {
+                    str(item["variant"].pk): item["quantity"]
+                    for item in _cart_items(request)
+                }
+                messages.error(
+                    request, "A cart item is no longer available. Please review your cart."
+                )
+                return redirect("cart")
+
+            address = form.save(commit=False)
+            address.user_id = request.user
+            address.save()
+            order = Orders.objects.create(
+                user_id=request.user,
+                address_id=address,
+                handelled_by=None,
+                status=Orders.Status.PENDING,
+            )
+            for variant in variants:
+                Order_Items.objects.create(
+                    order_id=order,
+                    product_id=variant.product_id,
+                    product_variant_id=variant,
+                    quantity=cart_quantities[str(variant.pk)],
+                    price=variant.price,
+                )
+            Order_Status_History.objects.create(
+                order_id=order, status=Orders.Status.PENDING
+            )
+
+        request.session["cart"] = {}
+        messages.success(request, "Order #{} placed successfully.".format(order.pk))
+        return redirect("order_history")
+
+    return render(
+        request,
+        "app/checkout.html",
+        {
+            "form": form,
+            "items": items,
+            "total": sum((item["subtotal"] for item in items), start=0),
+        },
+    )
 
 
 @login_required

@@ -12,6 +12,7 @@
             <a href="{% url 'home' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">Shop</a>
             {% if user.is_authenticated %}
             <a href="{% url 'customer_account' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">Account</a>
+            <a href="{% url 'cart' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">Cart{% if request.session.cart %} ({{ request.session.cart|length }}){% endif %}</a>
             <a href="{% url 'order_history' %}" class="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950">Orders</a>
             {% if user|has_group:"admin" %}
             <a href="{% url 'admin_dashboard' %}" class="rounded-xl bg-violet-50 px-3 py-2 text-sm font-bold text-violet-700 transition hover:bg-violet-100">Admin</a>

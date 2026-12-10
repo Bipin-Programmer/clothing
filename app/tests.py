@@ -10,6 +10,7 @@ from .models import (
     Brands,
     Categories,
     Order_Items,
+    Order_Status_History,
     Orders,
     Products,
     Product_Variants,
@@ -299,6 +300,7 @@ class CustomerStoreTests(TestCase):
         )
         self.assertContains(response, "Blue")
         self.assertContains(response, "Size: M")
+        self.assertContains(response, "M / Blue / 22.00")
 
     def test_customer_can_update_account_details(self):
         response = self.client.post(
@@ -370,3 +372,102 @@ class CustomerStoreTests(TestCase):
         self.assertContains(response, "Order #{}".format(order.pk))
         self.assertContains(response, "Quantity: 2")
         self.assertNotContains(response, "Order #{}".format(other_order.pk))
+
+    def test_customer_can_add_update_and_remove_cart_items(self):
+        response = self.client.post(
+            reverse("cart_add", args=[self.product.pk]),
+            {"variant": self.variant.pk, "quantity": 2},
+        )
+
+        self.assertRedirects(response, reverse("cart"))
+        response = self.client.get(reverse("cart"))
+        self.assertContains(response, "T-shirt")
+        self.assertContains(response, "44.00")
+
+        response = self.client.post(
+            reverse("cart_update", args=[self.variant.pk]), {"quantity": 3}
+        )
+        self.assertRedirects(response, reverse("cart"))
+        self.assertContains(self.client.get(reverse("cart")), "66.00")
+
+        response = self.client.post(reverse("cart_remove", args=[self.variant.pk]))
+        self.assertRedirects(response, reverse("cart"))
+        self.assertContains(self.client.get(reverse("cart")), "Your cart is empty")
+
+    def test_cart_rejects_variant_belonging_to_another_product(self):
+        other_product = Products.objects.create(
+            brand_id=self.brand,
+            category_id=self.category,
+            name="Other shirt",
+            description="Description",
+            price="15.00",
+            image="products/other.png",
+        )
+        other_variant = Product_Variants.objects.create(
+            product_id=other_product,
+            size="L",
+            color="Red",
+            price="15.00",
+            image="product_variants/other.png",
+        )
+
+        response = self.client.post(
+            reverse("cart_add", args=[self.product.pk]),
+            {"variant": other_variant.pk, "quantity": 1},
+        )
+
+        self.assertRedirects(
+            response, reverse("product_detail", args=[self.product.pk])
+        )
+        self.assertContains(self.client.get(reverse("cart")), "Your cart is empty")
+
+    def test_checkout_creates_order_and_clears_cart(self):
+        self.client.post(
+            reverse("cart_add", args=[self.product.pk]),
+            {"variant": self.variant.pk, "quantity": 2},
+        )
+
+        response = self.client.post(
+            reverse("checkout"),
+            {
+                "address": "123 Main Street",
+                "city": "Town",
+                "state": "State",
+                "zip_code": "12345",
+                "country": "Country",
+            },
+        )
+
+        self.assertRedirects(response, reverse("order_history"))
+        order = Orders.objects.get(user_id=self.user)
+        item = Order_Items.objects.get(order_id=order)
+        self.assertEqual(order.status, Orders.Status.PENDING)
+        self.assertIsNone(order.handelled_by)
+        self.assertEqual(order.address_id.address, "123 Main Street")
+        self.assertEqual(item.product_id, self.product)
+        self.assertEqual(item.product_variant_id, self.variant)
+        self.assertEqual(item.quantity, 2)
+        self.assertEqual(str(item.price), self.variant.price)
+        self.assertEqual(
+            list(Order_Status_History.objects.filter(order_id=order).values_list(
+                "status", flat=True
+            )),
+            [Orders.Status.PENDING],
+        )
+        self.assertContains(self.client.get(reverse("cart")), "Your cart is empty")
+
+    def test_checkout_does_not_create_order_for_invalid_address(self):
+        self.client.post(
+            reverse("cart_add", args=[self.product.pk]),
+            {"variant": self.variant.pk, "quantity": 1},
+        )
+
+        response = self.client.post(
+            reverse("checkout"),
+            {"address": "", "city": "", "state": "", "zip_code": "", "country": ""},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Orders.objects.filter(user_id=self.user).exists())
+        self.assertContains(response, "This field is required")
+        self.assertContains(self.client.get(reverse("cart")), "T-shirt")
